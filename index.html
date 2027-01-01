@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>스윙 해부도 · 3D 골프 스윙 학습 모델</title>
+<meta name="description" content="골프 스윙 10구간을 3D로 돌려 보며 힘, 궤적, 페이스 방향, 느낌을 배우는 학습 모델">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%231f6f4a'/><circle cx='16' cy='16' r='5' fill='white'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <h1>스윙 해부도</h1>
+  <div class="seg" role="group" aria-label="클럽 선택" id="clubs">
+    <button data-club="driver" aria-pressed="true">드라이버</button><button data-club="iron" aria-pressed="false">7번 아이언</button>
+  </div>
+  <label class="speed">헤드 스피드 <input id="mph" type="range" min="60" max="120" step="1"><output id="mphOut"></output></label>
+</header>
+<main>
+  <section id="stage" aria-label="3D 스윙 화면">
+    <canvas id="gl" tabindex="-1"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="cams" class="seg" role="group" aria-label="시점">
+      <button data-cam="front" aria-pressed="true">정면</button><button data-cam="dtl" aria-pressed="false">측면</button><button data-cam="top" aria-pressed="false">위</button><button data-cam="impact" aria-pressed="false">임팩트</button><button data-cam="pov" aria-pressed="false">내 시점</button>
+    </div>
+    <dl id="hud">
+      <div><dt>헤드 스피드</dt><dd><b id="hSpeed"></b> mph</dd></div>
+      <div><dt>손이 클럽에 쓰는 힘</dt><dd><b id="hForce"></b> kgf</dd></div>
+      <div><dt>궤도 대비 페이스</dt><dd><b id="hFace"></b></dd></div>
+      <div><dt>어깨 / 골반 회전</dt><dd><b id="hTurn"></b></dd></div>
+    </dl>
+    <div id="mod" hidden><span></span><button>초기화</button></div>
+    <div id="pip"><span>페이스 확대</span></div>
+    <details id="layers" open>
+      <summary>표시 항목</summary>
+      <label><input type="checkbox" data-l="trail" checked><i style="background:linear-gradient(90deg,#f6c9a8,#c0330c)"></i>헤드 궤적 (진할수록 빠름)</label>
+      <label><input type="checkbox" data-l="handPath" checked><i style="background:#4a3aa7"></i>손 궤적</label>
+      <label><input type="checkbox" data-l="face" checked><i style="background:#257de0"></i>페이스가 보는 방향</label>
+      <label><input type="checkbox" data-l="path"><i style="background:#eb6834"></i>헤드가 가는 방향</label>
+      <label><input type="checkbox" data-l="force" checked><i style="background:#4a3aa7"></i>손의 힘</label>
+      <label><input type="checkbox" data-l="grf" checked><i style="background:#0d8f63"></i>발이 누르는 힘</label>
+      <label><input type="checkbox" data-l="heat"><i style="background:#e5481d"></i>힘 쓰는 부위</label>
+      <label><input type="checkbox" data-l="plane"><i style="background:#8aa79a"></i>스윙 플레인</label>
+      <label><input type="checkbox" data-l="strobe"><i style="background:#6d7a80"></i>연속 잔상</label>
+    </details>
+  </section>
+
+  <footer>
+    <div class="ctl">
+      <button id="prev" aria-label="이전 구간">‹</button>
+      <button id="play" aria-label="재생">▶</button>
+      <button id="next" aria-label="다음 구간">›</button>
+      <select id="rate" aria-label="재생 속도"><option value="1">실제 속도</option><option value="0.25">1/4 속도</option><option value="0.1" selected>1/10 속도</option></select>
+      <button id="sound" aria-pressed="false">템포 소리</button>
+    </div>
+    <div class="line">
+      <div id="ticks"></div>
+      <input id="time" type="range" min="0" max="1000" step="1" value="0" aria-label="스윙 진행">
+    </div>
+  </footer>
+
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-coach" aria-controls="coach" aria-selected="true">구간 코칭</button>
+      <button role="tab" id="tab-graph" aria-controls="graph" aria-selected="false" tabindex="-1">힘·속도 그래프</button>
+      <button role="tab" id="tab-lab" aria-controls="lab" aria-selected="false" tabindex="-1">페이스·구질</button>
+    </div>
+    <div id="coach" role="tabpanel" aria-labelledby="tab-coach"></div>
+    <div id="graph" role="tabpanel" aria-labelledby="tab-graph" hidden>
+      <div class="seg" role="group" aria-label="그래프 범위" id="range"><button data-r="down" aria-pressed="true">다운스윙만</button><button data-r="all" aria-pressed="false">전체 스윙</button></div>
+      <div id="charts"></div>
+      <details class="tbl"><summary>구간별 수치 표</summary><div id="table"></div></details>
+    </div>
+    <div id="lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
+      <div id="presets"></div>
+      <label class="sl"><span>페이스 방향 <output id="faceOut"></output></span><input id="face" type="range" min="-8" max="8" step="0.5" value="0"><small><i>왼쪽 (클로즈)</i><i>오른쪽 (오픈)</i></small></label>
+      <label class="sl"><span>궤도 방향 <output id="pathOut"></output></span><input id="path" type="range" min="-8" max="8" step="0.5" value="0"><small><i>왼쪽 (아웃-인)</i><i>오른쪽 (인-아웃)</i></small></label>
+      <div id="shot"></div>
+    </div>
+    <details class="about"><summary>이 모델의 수치는 어디서 왔나요?</summary>
+      <p>오른손 골퍼 기준입니다.</p>
+      <p><b>계산값</b> 헤드 스피드, 손 속도, 회전 속도, 손이 클럽에 쓰는 힘은 3D 동작을 미분하고 클럽 무게를 넣어 계산합니다. 손의 힘은 두 손을 합친 값이며 손목을 비트는 힘(토크)은 포함하지 않습니다.</p>
+      <p><b>교육용 대표값</b> 동작 자체, 발이 누르는 힘, ‘힘 쓰는 부위’는 일반적인 스윙 패턴을 단순화한 값입니다. 특정 선수를 측정한 데이터가 아닙니다.</p>
+      <p><b>근사값</b> 공 비행은 무풍 조건의 단순한 공기역학 계산입니다. 경향을 보는 용도로 쓰세요.</p>
+    </details>
+  </aside>
+
+</main>
+<script type="module" src="js/app.js"></script>
+<noscript>이 페이지는 JavaScript가 필요합니다.</noscript>
+</body>
+</html>
