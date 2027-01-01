@@ -65,17 +65,24 @@
   <aside>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-coach" aria-controls="coach" aria-selected="true">구간 코칭</button>
-      <button role="tab" id="tab-graph" aria-controls="graph" aria-selected="false" tabindex="-1">힘·속도 그래프</button>
+      <button role="tab" id="tab-fix" aria-controls="fix" aria-selected="false" tabindex="-1">교정</button>
+      <button role="tab" id="tab-graph" aria-controls="graph" aria-selected="false" tabindex="-1">그래프</button>
       <button role="tab" id="tab-lab" aria-controls="lab" aria-selected="false" tabindex="-1">페이스·구질</button>
     </div>
     <div id="coach" role="tabpanel" aria-labelledby="tab-coach"></div>
+    <div id="fix" role="tabpanel" aria-labelledby="tab-fix" hidden>
+      <div id="faults" class="chips"></div>
+      <label class="sl"><span>문제 정도 <output id="amtOut"></output></span><input id="amt" type="range" min="0" max="1" step="0.05" value="1"><small><i>바른 동작</i><i>심함</i></small></label>
+      <label class="ck"><input type="checkbox" id="ghost" checked>바른 자세를 노란색으로 겹쳐 보기</label>
+      <div id="fixBody"></div>
+    </div>
     <div id="graph" role="tabpanel" aria-labelledby="tab-graph" hidden>
       <div class="seg" role="group" aria-label="그래프 범위" id="range"><button data-r="down" aria-pressed="true">다운스윙만</button><button data-r="all" aria-pressed="false">전체 스윙</button></div>
       <div id="charts"></div>
       <details class="tbl"><summary>구간별 수치 표</summary><div id="table"></div></details>
     </div>
     <div id="lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
-      <div id="presets"></div>
+      <div id="presets" class="chips"></div>
       <label class="sl"><span>페이스 방향 <output id="faceOut"></output></span><input id="face" type="range" min="-8" max="8" step="0.5" value="0"><small><i>왼쪽 (클로즈)</i><i>오른쪽 (오픈)</i></small></label>
       <label class="sl"><span>궤도 방향 <output id="pathOut"></output></span><input id="path" type="range" min="-8" max="8" step="0.5" value="0"><small><i>왼쪽 (아웃-인)</i><i>오른쪽 (인-아웃)</i></small></label>
       <div id="shot"></div>
@@ -83,8 +90,12 @@
     <details class="about"><summary>이 모델의 수치는 어디서 왔나요?</summary>
       <p>오른손 골퍼 기준입니다.</p>
       <p><b>계산값</b> 헤드 스피드, 손 속도, 회전 속도, 손이 클럽에 쓰는 힘은 3D 동작을 미분하고 클럽 무게를 넣어 계산합니다. 손의 힘은 두 손을 합친 값이며 손목을 비트는 힘(토크)은 포함하지 않습니다.</p>
-      <p><b>교육용 대표값</b> 동작 자체, 발이 누르는 힘, ‘힘 쓰는 부위’는 일반적인 스윙 패턴을 단순화한 값입니다. 특정 선수를 측정한 데이터가 아닙니다.</p>
+      <p><b>자료에 맞춘 값</b> 회전 각도, 어깨 기울기, 회전 속도, 비거리는 아래 공개 자료에 가깝게 조정했습니다. 특정 선수의 동작을 그대로 옮긴 것은 아닙니다.</p>
+      <p><b>개념값</b> ‘힘 쓰는 부위’와 구간별 발 힘의 세부 모양은 일반적인 패턴을 단순화한 것입니다.</p>
       <p><b>근사값</b> 공 비행은 무풍 조건의 단순한 공기역학 계산입니다. 경향을 보는 용도로 쓰세요.</p>
+      <h3>실제 자료와 이 모델 비교</h3>
+      <p>각도는 드라이버 기준입니다. 회전 속도는 드라이버 115mph로 맞춰 비교했습니다. 원문 전체가 아니라 검색으로 확인한 인용 수치이며, 측정 방법이 서로 달라 참고용입니다.</p>
+      <div id="sources"></div>
     </details>
   </aside>
 

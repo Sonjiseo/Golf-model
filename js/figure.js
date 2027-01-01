@@ -89,6 +89,12 @@ export class Figure {
     this.heat = false; this.hot = new THREE.Color(0xe5481d);
   }
 
+  // 바른 자세를 겹쳐 보여 주는 반투명 마네킹
+  ghost(color, opacity) {
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 400 });
+    this.group.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; o.renderOrder = -1; } });
+    this.parts = {}; return this;
+  }
   faceMat() { return new THREE.MeshStandardMaterial({ color: 0x257de0, roughness: .45, metalness: .1, side: THREE.DoubleSide }); }
   driverHead() {
     const g = new THREE.Group(), geo = new THREE.SphereGeometry(1, 40, 28), p = geo.attributes.position, tl = Math.tan(10.5 * D);

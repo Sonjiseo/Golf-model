@@ -23,3 +23,17 @@ test('구질 방향', () => {
   near(f(0, 0).side, 0, .01, '직선'); assert.ok(f(-6, 2).side > 15); assert.ok(f(6, -1).side < -10);
   assert.equal(shotName(0, 0), '스트레이트'); assert.equal(shotName(2, 4), '드로우'); assert.equal(shotName(2, -6), '슬라이스');
 });
+test('문제 동작은 자료의 방향으로 벗어난다', () => {
+  for (const c of ['driver', 'iron']) {
+    const ok = new Swing(c).posture(T_IMPACT), ee = new Swing(c, 'extension').posture(T_IMPACT), sh = new Swing(c, 'shoulder');
+    near(ok.hip, 36, 1, '프로 골반'); near(ok.tilt, 39, 3, '프로 어깨'); near(ok.thrust, 0, 2.3, '골반 밀림');
+    assert.ok(ee.thrust > 6); near(ee.hip, 20, 2, '아마추어 골반'); near(sh.posture(T_IMPACT).tilt, 27.5, 4, '아마추어 어깨');
+    const a = new Swing(c).posture(T[4]), b = sh.posture(T[4]);
+    assert.ok(a.tilt < -10 && b.tilt > a.tilt + 8 && b.lead > a.lead + 4, JSON.stringify([a, b]));
+    for (const f of ['extension', 'shoulder', 'casting', 'sway']) { const s = new Swing(c, f); near(s.club3(T_IMPACT).head[1], s.club.teeY, .002, f); near(s.at(T_IMPACT).speed, s.mph, 2, f + ' 속도'); }
+  }
+});
+test('비거리가 투어 평균과 5% 이내', () => {
+  const y = (mph, aoa, club) => flight({ mph, path: 0, face: 0, aoa, club }).carry * 1.0936;
+  near(y(115, -.9, 'driver'), 282, 14, '드라이버'); near(y(92, -3.9, 'iron'), 176, 9, '7번');
+});

@@ -66,15 +66,16 @@ export const T_IMPACT = T[6], T_TOP = T[3], T_END = T[9];
 
 const BODY = {
   // 골반: 회전(+ 백스윙), 타겟방향 이동, 높이 변화
-  pelvis: [0, 16, 32, 42, -6, -27, -38, -47, -62, -88],
+  pelvis: [0, 16, 32, 42, -2, -28, -36, -43, -60, -88],
   px: [0, -0.015, -0.02, -0.005, 0.06, 0.085, 0.10, 0.11, 0.13, 0.17],
+  pz: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   py: [0, 0, -0.005, -0.01, -0.035, -0.015, 0.01, 0.02, 0.025, 0.03],
   // 흉곽: 회전, 앞숙임, 옆기울기(+ 타겟 반대쪽)
-  thorax: [0, 36, 68, 90, 48, 5, -20, -39, -70, -112],
+  thorax: [0, 36, 68, 88, 50, 3, -22, -40, -70, -112],
   fwd: [36, 36, 35, 33, 36, 34, 31, 29, 23, 3],
-  side: [5, 2, -2, -4, 6, 15, 21, 23, 20, 5],
+  side: [5, 1, -4, -7, 5, 22, 32, 34, 27, 5],
   // 리드암 / 샤프트: 스윙 플레인 위 각도(0 = 공쪽, 90 = 타겟 반대쪽 수평)
-  arm: [null, 44, 90, 146, 90, 38, null, -32, -84, -152],
+  arm: [null, 44, 90, 146, 90, 32, null, -32, -84, -152],
   armOut: [null, -28, -14, 0, -8, -24, null, -24, -10, 6],
   reach: [null, .655, .655, .65, .655, .655, null, .655, .60, .40],
   shaft: [null, 90, 175, 262, 192, 90, null, -90, -190, -300],
@@ -84,8 +85,19 @@ const BODY = {
   // 발: 뒤꿈치 들림
   heelT: [0, 0, 0, 0, 4, 16, 28, 38, 55, 76],
   // 지면 반력(체중 대비, 수직). 문헌에서 흔히 보고되는 패턴을 단순화한 교육용 값
-  grfL: [.50, .38, .30, .30, 1.00, 1.45, 1.10, .85, .80, .90],
-  grfT: [.50, .62, .72, .72, .50, .32, .22, .18, .15, .10],
+  grfL: [.50, .38, .27, .25, 1.45, 1.30, 1.05, .85, .80, .90],
+  grfT: [.50, .62, .74, .75, .42, .30, .22, .18, .15, .10],
+};
+// 문제 동작: 기본 키프레임에 더하는 변화량(강도 1 기준). 임팩트 값은 아마추어 자료 쪽으로 맞춤
+export const FAULTS = {
+  // 골반이 공 쪽으로 약 10cm 밀리고 상체가 일어섬. 골반 회전은 20° 부근에서 멈춤
+  extension: { pz: [0, 0, 0, .01, .045, .085, .10, .10, .08, 0], py: [0, 0, 0, 0, .025, .04, .04, .03, .01, 0], fwd: [0, 0, 0, 0, -6, -12, -15, -14, -8, 0], pelvis: [0, 0, 0, 0, 6, 13, 16, 14, 8, 0], side: [0, 0, 0, 0, 0, -6, -10, -9, -4, 0] },
+  // 전환부터 가슴이 들리며 왼쪽 어깨가 먼저 올라감. 임팩트 어깨 기울기는 오히려 줄어듦
+  shoulder: { fwd: [0, 0, 0, -3, -13, -15, -15, -12, -6, 0], side: [0, 0, 0, 4, 12, -2, -13, -14, -8, 0], thorax: [0, 0, 0, 0, -18, -14, -10, -6, 0, 0], py: [0, 0, 0, .005, .015, .02, .02, .01, 0, 0] },
+  // 손목 각이 일찍 풀림
+  casting: { shaft: [0, 0, 0, -6, -48, -24, 0, 0, 0, 0], pelvis: [0, 0, 0, 0, 8, 9, 7, 5, 0, 0] },
+  // 백스윙에서 골반이 오른쪽으로 밀림
+  sway: { px: [0, -.05, -.095, -.11, -.08, -.05, -.03, -.02, 0, 0], pelvis: [0, -4, -10, -12, -4, 0, 4, 4, 0, 0], side: [0, 0, 2, 4, 0, -4, -6, -5, 0, 0] },
 };
 // 부위별 힘 사용 강도(0~1). 측정값이 아닌 교육용 개념값
 export const MUSCLES = {
@@ -114,7 +126,7 @@ const LEAD_SH = .19, TORSO = .49, FULL_REACH = .665;
 export const GRIP_GAP = .085; // 리드손 -> 트레일손 간격
 
 export class Swing {
-  constructor(clubKey) {
+  constructor(clubKey, fault = null, amount = 1) {
     const c = this.club = CLUBS[clubKey];
     this.key = clubKey;
     this.path = 0; this.face = 0; this.mph = c.speed;
@@ -124,9 +136,11 @@ export class Swing {
     this.en = norm(cross(this.e1, this.e2));         // 플레인 법선
     if (this.en[1] < 0) this.en = mul(this.en, -1);
 
-    const sp = (k) => spline(T, BODY[k]);
+    const key = (k, on = true) => BODY[k].map((v, i) => v === null ? null : v + (on && fault ? (FAULTS[fault][k]?.[i] ?? 0) * amount : 0));
+    const sp = (k, on) => spline(T, key(k, on));
     this.f = {};
-    for (const k of ['pelvis', 'px', 'py', 'thorax', 'fwd', 'side', 'heelT']) this.f[k] = sp(k);
+    const BK = ['pelvis', 'px', 'py', 'pz', 'thorax', 'fwd', 'side', 'heelT'];
+    for (const k of BK) this.f[k] = sp(k, false); // 공과의 거리는 정상 동작 기준으로 정함
     for (const k of ['grfL', 'grfT']) this.f[k] = pchip(T, BODY[k]);
     this.m = {};
     for (const k in MUSCLES) this.m[k] = pchip(T, MUSCLES[k]);
@@ -137,9 +151,10 @@ export class Swing {
     const h7 = sub([-c.sweet, c.teeY, 0], mul(impDir, c.L)), s7 = this.body(T_IMPACT).hub;
     const gx = h7[0] - s7[0], gy = h7[1] - s7[1];
     this.pz = h7[2] - s7[2] - Math.sqrt(Math.max(0, .65 ** 2 - gx * gx - gy * gy));
+    for (const k of BK) this.f[k] = sp(k);
 
     // 어드레스·임팩트에서는 헤드가 정확히 공 뒤에 오도록 팔 각도를 역산
-    const arm = [...BODY.arm], out = [...BODY.armOut], reach = [...BODY.reach], shaft = [...BODY.shaft], so = [...BODY.shaftOut];
+    const arm = [...BODY.arm], out = [...BODY.armOut], reach = [...BODY.reach], shaft = key('shaft'), so = [...BODY.shaftOut];
     for (const [i, lean] of [[0, c.leanAddr], [6, c.lean]]) {
       const head = [-c.sweet - (i ? 0 : .02), i ? c.teeY : Math.min(c.teeY, .03), 0];
       const dir = norm([-Math.sin(lean * D), -Math.sin(c.lie * D), Math.cos(c.lie * D)]);
@@ -160,6 +175,15 @@ export class Swing {
     this.setDelivery(0, 0);
   }
 
+  // 교정용 자세 수치
+  posture(t) {
+    const b = this.body(t), a = this.body(0);
+    return {
+      thrust: (b.pelvis[2] - a.pelvis[2]) * 100, sway: (b.pelvis[0] - a.pelvis[0]) * 100,
+      tilt: Math.asin((b.shL[1] - b.shT[1]) / (2 * LEAD_SH)) / D, lead: (b.shL[1] - a.shL[1]) * 100,
+      hip: -this.f.pelvis(t), fwd: this.f.fwd(t), lag: this.at(t).hinge,
+    };
+  }
   inPlane(a, o) { // 플레인 각도 -> 방향벡터
     const ca = Math.cos(a * D), sa = Math.sin(a * D), co = Math.cos(o * D), so = Math.sin(o * D);
     return add(mul(add(mul(this.e2, -ca), mul(this.e1, -sa)), co), mul(this.en, so));
@@ -167,7 +191,7 @@ export class Swing {
 
   body(t) {
     const c = this.club, f = this.f, cx = -c.ballFwd;
-    const pelvis = [cx + f.px(t), c.pelvisY + f.py(t), this.pz];
+    const pelvis = [cx + f.px(t), c.pelvisY + f.py(t), this.pz + f.pz(t)];
     const fw = f.fwd(t) * D, sd = f.side(t) * D;
     const spine = norm([-Math.sin(sd), Math.cos(fw) * Math.cos(sd), Math.sin(fw) * Math.cos(sd)]);
     const turnP = -f.pelvis(t) * D, turnT = -f.thorax(t) * D;
@@ -302,20 +326,20 @@ export class Swing {
 // ---------- 공 비행 (D-plane + 항력/양력 적분) ----------
 export function flight({ mph, path, face, aoa, club }) {
   const c = CLUBS[club], v = mph / MPH;
-  const dyn = club === 'driver' ? c.loft + 2.5 : c.loft - 8; // 다이내믹 로프트
+  const dyn = club === 'driver' ? 13 + .67 * aoa : c.loft - 9; // 다이내믹 로프트
   const wF = club === 'driver' ? .85 : .75;
   const launch = dyn * wF + aoa * (1 - wF), dir = face * wF + path * (1 - wF);
   const ftp = face - path, spinLoft = dyn - aoa;
   const smash = Math.max(1.1, (club === 'driver' ? 1.48 : 1.34) - .006 * Math.abs(ftp));
   const vb = v * smash;
-  const spin = (club === 'driver' ? 250 : 222) * spinLoft * mph / (club === 'driver' ? 95 : 80); // rpm
+  const spin = club === 'driver' ? 205 * spinLoft : 222 * spinLoft * mph / 80; // rpm
   const axis = Math.atan2(Math.sin(ftp * D), Math.sin(spinLoft * D)) * (club === 'driver' ? .8 : 1); // 스핀축 기울기(+ 오른쪽 휨)
   const m = .0459, A = Math.PI * .02135 ** 2, rho = 1.2, w = spin * 2 * Math.PI / 60;
   let p = [0, 0, 0], u = [vb * Math.cos(launch * D) * Math.cos(dir * D), vb * Math.sin(launch * D), vb * Math.cos(launch * D) * Math.sin(dir * D)];
   const pts = [p], h = .01; let apex = 0;
   for (let i = 0; i < 1200; i++) {
     const s = len(u), S = w * .02135 / s * Math.exp(-i * h / 25);
-    const cl = Math.min(.32, 1.0 * S / (.4 + S) * .85), cd = .22 + .18 * S;
+    const cl = Math.min(.32, 1.0 * S / (.4 + S) * .85), cd = .22 + .28 * S;
     const q = .5 * rho * A * s * s / m;
     // 양력 방향: 진행방향에 수직, 스핀축만큼 기울임
     const fwd = mul(u, 1 / s), side = norm(cross(fwd, UP)), up = cross(side, fwd);
